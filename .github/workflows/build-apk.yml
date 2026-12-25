@@ -1,0 +1,37 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project and add Firebase file
+        run: |
+          unzip -q PILLAR-WINNER-OS--main.zip
+          test -f google-services.json || { echo "::error::Upload google-services.json next to the zip"; exit 1; }
+          cp google-services.json PILLAR-WINNER-OS--main/app/
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: debug.keystore
+          key: debug-keystore-v1
+      - name: Create debug key and show SHA-1
+        run: |
+          test -f debug.keystore || keytool -genkeypair -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          keytool -list -v -keystore debug.keystore -storepass android | grep SHA1
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+      - run: cp debug.keystore PILLAR-WINNER-OS--main/
+      - working-directory: PILLAR-WINNER-OS--main
+        run: gradle :app:assembleDebug --no-configuration-cache --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seven-pillars-apk
+          path: PILLAR-WINNER-OS--main/app/build/outputs/apk/debug/*.apk
+
